@@ -159,8 +159,14 @@ async def protect_requests(request: Request, call_next):
     response.headers["Referrer-Policy"] = "same-origin"
     return response
 
+def request_token(request: Request):
+    authorization = request.headers.get("authorization", "")
+    if authorization.startswith("Bearer "):
+        return authorization[7:]
+    return request.cookies.get("dancera_session", "")
+
 def current_user(request: Request, db: Session = Depends(db_session)):
-    token = request.cookies.get("dancera_session", "")
+    token = request_token(request)
     session = db.get(LoginSession, digest(token)) if token else None
     if not session or session.expires < now():
         raise HTTPException(401, "Please sign in to continue.")
@@ -169,12 +175,19 @@ def current_user(request: Request, db: Session = Depends(db_session)):
         raise HTTPException(401, "Account not found.")
     return user
 
-def set_session(db, user, response, remember=True):
+def set_session(db, user, response, remember=True, mobile=False):
     token = secrets.token_urlsafe(32)
     days = 30 if remember else 1
     db.add(LoginSession(token_hash=digest(token), user_id=user.id, expires=now()+timedelta(days=days)))
     db.commit()
-    response.set_cookie("dancera_session", token, httponly=True, secure=PRODUCTION, samesite="lax", max_age=days*86400 if remember else None, path="/")
+    if mobile:
+        response.headers["Cache-Control"] = "no-store"
+    else:
+        response.set_cookie("dancera_session", token, httponly=True, secure=PRODUCTION, samesite="lax", max_age=days*86400 if remember else None, path="/")
+    return token
+
+def is_mobile(request):
+    return request.headers.get("x-dancera-client") == "mobile"
 
 def notice(db, user, message):
     db.add(Notice(user_id=user.id, message=message))
@@ -328,7 +341,7 @@ def session_info(request: Request, db: Session = Depends(db_session)):
     return snapshot(db, user)
 
 @app.post("/api/demo")
-def demo(response: Response, db: Session = Depends(db_session)):
+def demo(request: Request, response: Response, db: Session = Depends(db_session)):
     key = secrets.token_hex(8)
     user = User(name="Guest Dancer", username=f"guest_{key}", email=f"{key}@guest.invalid", guest=True, verified=True,
                 preferences={"experience": "Beginner", "styles": ["Hip-hop", "K-pop", "Afrobeats", "Contemporary"], "goals": ["Learn choreography"], "availability": "20–30 minutes daily", "format": "Step-by-step lessons", "onboarded": True},
@@ -341,8 +354,9 @@ def demo(response: Response, db: Session = Depends(db_session)):
     for offset, seconds in [(0, 720), (1, 1200), (2, 1080), (3, 900)]:
         db.add(Activity(user_id=user.id, day=date.today()-timedelta(days=offset), seconds=seconds))
     notice(db, user, "Your studio is ready. Explore a tutorial to start practising.")
-    set_session(db, user, response)
-    return snapshot(db, user)
+    token = set_session(db, user, response, mobile=is_mobile(request))
+    state = snapshot(db, user)
+    return {"state": state, "token": token} if is_mobile(request) else state
 
 @app.post("/api/register")
 def register(data: Register, request: Request, response: Response, db: Session = Depends(db_session)):
@@ -358,8 +372,8 @@ def register(data: Register, request: Request, response: Response, db: Session =
     db.add(user)
     db.commit()
     link = send_token(db, user, "verify")
-    set_session(db, user, response, False)
-    return {"state": snapshot(db, user), "devLink": link}
+    token = set_session(db, user, response, is_mobile(request), is_mobile(request))
+    return {"state": snapshot(db, user), "devLink": link, **({"token": token} if is_mobile(request) else {})}
 
 @app.post("/api/login")
 def login(data: Login, request: Request, response: Response, db: Session = Depends(db_session)):
@@ -367,12 +381,13 @@ def login(data: Login, request: Request, response: Response, db: Session = Depen
     user = db.scalar(select(User).where(User.email == data.email.lower().strip()))
     if not user or not check_password(data.password, user.password_hash):
         raise HTTPException(401, "Email or password is incorrect.")
-    set_session(db, user, response, data.remember)
-    return snapshot(db, user)
+    token = set_session(db, user, response, data.remember or is_mobile(request), is_mobile(request))
+    state = snapshot(db, user)
+    return {"state": state, "token": token} if is_mobile(request) else state
 
 @app.post("/api/logout")
 def logout(request: Request, response: Response, db: Session = Depends(db_session)):
-    token = request.cookies.get("dancera_session", "")
+    token = request_token(request)
     session = db.get(LoginSession, digest(token))
     if session:
         db.delete(session)

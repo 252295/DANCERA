@@ -1,5 +1,7 @@
 # DANCERA
 
+The [iOS and Android app](mobile/README.md) is in `mobile/`. It connects to the same backend.
+
 A responsive dance academy for trainees. Phase 1 includes a personalized dashboard, tutorial library, learning room, practice tracking, challenges, and account management.
 
 ## Run locally

@@ -77,6 +77,16 @@ class ApiTests(unittest.TestCase):
         self.client.delete("/api/account")
         other.delete("/api/account")
 
+    def test_mobile_bearer_session(self):
+        response = self.client.post("/api/demo", headers={"X-Dancera-Client": "mobile"})
+        self.assertEqual(response.status_code, 200)
+        token = response.json()["token"]
+        self.assertNotIn("set-cookie", response.headers)
+        headers = {"Authorization": "Bearer " + token}
+        self.assertTrue(self.client.get("/api/session", headers=headers).json()["user"]["guest"])
+        self.assertEqual(self.client.post("/api/logout", headers=headers).status_code, 200)
+        self.assertIsNone(self.client.get("/api/session", headers=headers).json())
+
 
 if __name__ == "__main__":
     unittest.main()
