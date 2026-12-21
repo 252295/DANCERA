@@ -10,7 +10,7 @@ This Expo / React Native app uses the existing FastAPI backend. It includes nati
    .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
    ```
 
-2. Connect the phone and computer to the same Wi-Fi network. Find the computer's LAN IP address.
+2. Connect the phone and computer to the same trusted Wi-Fi network. Run `ipconfig` in PowerShell and find the IPv4 address of the Wi-Fi adapter.
 3. In a second terminal, enter the mobile directory and install dependencies
 
    ```powershell
@@ -19,7 +19,8 @@ This Expo / React Native app uses the existing FastAPI backend. It includes nati
    npm start
    ```
 
-4. Install a compatible version of Expo Go on the phone, then scan the QR code. On the sign-in screen, tap **Server** and enter the computer's address, for example `http://192.168.1.10:8000`. Choose **Explore demo studio** or create an account.
+4. Install a compatible version of Expo Go on the phone, then scan the QR code. On the sign-in screen, tap **Server** and enter the computer's address, for example `http://192.168.1.10:8000`. Tap **Test and save server**. The app may suggest the Expo host address in development.
+5. Sign in using the email and password registered on this server. If you have no account on it, choose **Create account**. **Explore demo studio** opens a separate guest session.
 
 An Android emulator defaults to `http://10.0.2.2:8000`. The iOS simulator defaults to `http://127.0.0.1:8000`. You can also set `EXPO_PUBLIC_DANCERA_API_URL` in a local `.env` file before starting Expo.
 

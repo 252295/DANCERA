@@ -1,7 +1,17 @@
 import * as SecureStore from 'expo-secure-store'
+import Constants from 'expo-constants'
 import { Platform } from 'react-native'
 
-let base = process.env.EXPO_PUBLIC_DANCERA_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://127.0.0.1:8000')
+// Expo's development host is often the computer's LAN address on a physical phone.
+export function suggestedServer() {
+  if (__DEV__) {
+    const host = (Constants.expoConfig?.hostUri || Constants.expoGoConfig?.debuggerHost || '').split(':')[0]
+    const privateHost = /^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/
+    if (privateHost.test(host)) return 'http://' + host + ':8000'
+  }
+  return Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://127.0.0.1:8000'
+}
+let base = process.env.EXPO_PUBLIC_DANCERA_API_URL || suggestedServer()
 let token = ''
 export const connection = () => ({ base, token })
 export const mediaUrl = (path: string) => base + path
@@ -13,9 +23,26 @@ export async function restore() {
     base = c.base; token = c.token
   }
 }
-export async function saveConnection(url: string, session = '') {
+function normalizeServer(url: string) {
   const clean = url.trim().replace(/\/+$/, '')
-  if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(clean)) throw new Error('Enter a valid server URL, such as http://192.168.1.10:8000')
+  if (!/^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?$/i.test(clean)) throw new Error('Enter a valid server URL, such as http://192.168.1.10:8000')
+  return clean
+}
+export async function testConnection(url: string) {
+  const clean = normalizeServer(url)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 8000)
+  try {
+    const response = await fetch(clean + '/api/health', { signal: controller.signal })
+    const data = await response.json()
+    if (!response.ok || data.service !== 'dancera' || data.status !== 'ok') throw new Error()
+  } catch {
+    throw new Error('Cannot connect to DANCERA. Check the address, start the server, and use the same Wi-Fi.')
+  } finally { clearTimeout(timer) }
+  return clean
+}
+export async function saveConnection(url: string, session = '') {
+  const clean = normalizeServer(url)
   await SecureStore.setItemAsync('dancera_connection', JSON.stringify({ base: clean, token: session }))
   base = clean; token = session
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
-import { api, connection, saveConnection } from './api'
+import { api, connection, saveConnection, suggestedServer, testConnection } from './api'
 import { Button, Field, Label, useTheme } from './ui'
 import type { State } from './types'
 export type AuthResult = { state: State; token: string; devLink?: string | null }
@@ -25,7 +25,10 @@ export function Auth({ onSession }: { onSession: (r: AuthResult, onboard?: boole
   const submit = async (demo = false) => {
     setBusy(true); setError(''); setMessage('')
     try {
-      if (mode === 'server' && !demo) { await saveConnection(server); change('login'); setMessage('Server address saved.'); return }
+      if (mode === 'server' && !demo) {
+        const address = await testConnection(server)
+        await saveConnection(address); change('login'); setMessage('Connected to DANCERA. You can sign in now.'); return
+      }
       if (mode === 'forgot' && !demo) {
         const r = await api<{message: string; devLink?: string}>('/forgot', 'POST', { email: form.email })
         setMessage(r.message); setResetToken(r.devLink?.split('token=')[1] || ''); return
@@ -49,11 +52,12 @@ export function Auth({ onSession }: { onSession: (r: AuthResult, onboard?: boole
         </View>
       </View>
       <Label size={27} weight="800">{mode === 'login' ? 'Sign in to DANCERA' : mode === 'register' ? 'Create an account' : mode === 'forgot' || mode === 'reset' ? 'Reset password' : 'Connect to server'}</Label>
-      {mode === 'server' ? <Field label="Server URL" value={server} onChangeText={setServer} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:8000"/> :
+      {mode === 'server' ? <><Label muted>Enter your computer’s Wi-Fi address, for example http://192.168.1.10:8000. Start the DANCERA backend first.</Label><Field label="Server URL" value={server} onChangeText={setServer} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:8000"/></> :
         <>{mode === 'register' && <>{field('name', 'Full name')}{field('username', 'Username')}{field('phone', 'Phone number')}{field('country', 'Country')}</>}
           {mode !== 'reset' && field('email', 'Email address')}{mode !== 'forgot' && field('password', 'Password', true)}{(mode === 'register' || mode === 'reset') && field('confirm', 'Confirm password', true)}</>}
       {!!error && <Label style={{ color: '#ce4160' }}>{error}</Label>}{!!message && <Label style={{ color: t.accentText }}>{message}</Label>}
-      <Button disabled={busy} onPress={() => void submit()}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : mode === 'reset' ? 'Reset password' : 'Save server'}</Button>
+      <Button disabled={busy} onPress={() => void submit()}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : mode === 'reset' ? 'Reset password' : 'Test and save server'}</Button>
+      {mode === 'server' && __DEV__ && <Button secondary onPress={() => { setServer(suggestedServer()); setError('') }}>Use suggested address</Button>}
       {mode === 'forgot' && !!resetToken && <Button secondary onPress={() => change('reset')}>Complete development reset</Button>}
       {mode === 'login' ? <><Button secondary onPress={() => change('register')}>Create account</Button><Button secondary onPress={() => change('forgot')}>Forgot password</Button>
         <Button secondary disabled={busy} onPress={() => void submit(true)}>Explore demo studio</Button></> :

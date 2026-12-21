@@ -87,6 +87,22 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/logout", headers=headers).status_code, 200)
         self.assertIsNone(self.client.get("/api/session", headers=headers).json())
 
+    def test_mobile_registration_and_login(self):
+        self.assertEqual(self.client.get("/api/health").json()["service"], "dancera")
+        mobile = {"X-Dancera-Client": "mobile"}
+        data = {"name": "Mobile Dancer", "username": "mobile_dancer", "email": "mobile@example.com",
+                "phone": "123456789", "country": "Turkey", "password": "test-pass-123", "confirm": "test-pass-123"}
+        registered = self.client.post("/api/register", json=data, headers=mobile)
+        self.assertEqual(registered.status_code, 200, registered.text)
+        self.assertTrue(registered.json()["token"])
+        self.assertNotIn("set-cookie", registered.headers)
+        self.assertEqual(self.client.post("/api/login", json={"email": data["email"], "password": "wrong"}, headers=mobile).status_code, 401)
+        logged_in = self.client.post("/api/login", json={"email": data["email"].upper(), "password": data["password"]}, headers=mobile)
+        self.assertEqual(logged_in.status_code, 200, logged_in.text)
+        headers = {"Authorization": "Bearer " + logged_in.json()["token"]}
+        self.assertEqual(self.client.get("/api/session", headers=headers).json()["user"]["email"], data["email"])
+        self.assertEqual(self.client.delete("/api/account", headers=headers).status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

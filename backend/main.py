@@ -327,6 +327,10 @@ def rate_limit(request):
         raise HTTPException(429, "Too many attempts. Try again in a minute.")
     _attempts[key].append(t)
 
+@app.get("/api/health")
+def health():
+    return {"service": "dancera", "status": "ok"}
+
 @app.get("/api/catalog")
 def catalog():
     return {"lessons": LESSONS, "styles": STYLES, "challenges": CHALLENGES}
