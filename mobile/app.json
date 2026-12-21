@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "com.dancera.mobile",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#7047EB",
         "foregroundImage": "./assets/android-icon-foreground.png",

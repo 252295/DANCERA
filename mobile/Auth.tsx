@@ -20,6 +20,7 @@ export function Auth({ onSession }: { onSession: (r: AuthResult, onboard?: boole
   const [resetToken, setResetToken] = useState('')
   const change = (m: typeof mode) => { setMode(m); setError(''); setMessage('') }
   const field = (key: keyof typeof form, label: string, secure = false) => <Field key={key} label={label} value={form[key]} secureTextEntry={secure}
+    autoComplete={key === 'email' ? 'email' : key === 'password' ? (mode === 'login' ? 'current-password' : 'new-password') : key === 'confirm' ? 'new-password' : key === 'name' ? 'name' : key === 'phone' ? 'tel' : key === 'username' ? 'username' : 'off'}
     autoCapitalize={key === 'name' || key === 'country' ? 'words' : 'none'} keyboardType={key === 'email' ? 'email-address' : key === 'phone' ? 'phone-pad' : 'default'}
     onChangeText={v => setForm(f => ({ ...f, [key]: v }))}/>
   const submit = async (demo = false) => {
@@ -44,7 +45,7 @@ export function Auth({ onSession }: { onSession: (r: AuthResult, onboard?: boole
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView contentContainerStyle={{ padding: 22, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 22, gap: 16, width: '100%', maxWidth: 540, alignSelf: 'center' }} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
       <View style={{ height: 175, borderRadius: 20, overflow: 'hidden', backgroundColor: '#25163d' }}>
         <Image source={require('./assets/hero.jpg')} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }}/>
         <View style={{ flex: 1, backgroundColor: '#21123875', justifyContent: 'flex-end', padding: 18, gap: 6 }}>

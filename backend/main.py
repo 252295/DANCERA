@@ -572,12 +572,14 @@ async def upload_practice_video(request: Request, title: str = Query(min_length=
                 if len(header) < 32:
                     header.extend(chunk[:32-len(header)])
                 output.write(chunk)
-        if len(header) >= 12 and header[4:8] == b"ftyp":
+        if len(header) >= 12 and header[4:12] == b"ftypqt  ":
+            extension, content_type = ".mov", "video/quicktime"
+        elif len(header) >= 12 and header[4:8] == b"ftyp":
             extension, content_type = ".mp4", "video/mp4"
         elif len(header) >= 4 and header[:4] == b"\x1a\x45\xdf\xa3":
             extension, content_type = ".webm", "video/webm"
         else:
-            raise HTTPException(415, "Upload an MP4 or WebM video.")
+            raise HTTPException(415, "Upload an MP4, MOV or WebM video.")
         storage_name = video_id + extension
         final = UPLOAD_DIR / storage_name
         temporary.replace(final)

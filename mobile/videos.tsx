@@ -27,7 +27,7 @@ export function PracticeVideos() {
       const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1, videoExportPreset: ImagePicker.VideoExportPreset.Passthrough })
       if (r.canceled) return
       const a = r.assets[0]
-      if (!(a.mimeType === 'video/mp4' || a.mimeType === 'video/webm' || /\.(mp4|webm)$/i.test(a.fileName || ''))) { alert('Choose an MP4 or WebM video.'); return }
+      if (!(['video/mp4', 'video/webm', 'video/quicktime'].includes(a.mimeType || '') || /\.(mp4|mov|webm)$/i.test(a.fileName || ''))) { alert('Choose an MP4, MOV or WebM video.'); return }
       if (a.fileSize && a.fileSize > 100*1024*1024) { alert('Video must be 100 MB or smaller.'); return }
       setAsset(a); setTitle((a.fileName || 'Practice video').replace(/\.[^.]+$/, '').slice(0,100))
     } catch (e) { alert((e as Error).message) }
@@ -52,7 +52,7 @@ export function PracticeVideos() {
     } },
   ])
   return <><Heading title="Practice videos" subtitle="Private recordings for your account."/>
-    <Panel><Label size={19} weight="700">Upload a video</Label><Label muted>MP4 or WebM · up to 100 MB</Label>
+    <Panel><Label size={19} weight="700">Upload a video</Label><Label muted>MP4, MOV or WebM · up to 100 MB</Label>
       {state.user.guest && <Label muted>Guest videos are tied to this device session.</Label>}
       <Button secondary onPress={() => void pick()}>{asset ? 'Choose another video' : 'Choose video'}</Button>
       {asset && <><Field label="Video title" value={title} onChangeText={setTitle} maxLength={100}/>

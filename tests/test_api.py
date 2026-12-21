@@ -77,6 +77,19 @@ class ApiTests(unittest.TestCase):
         self.client.delete("/api/account")
         other.delete("/api/account")
 
+    def test_quicktime_video_upload(self):
+        self.client.post("/api/demo")
+        sample = b"\x00\x00\x00\x14ftypqt  " + b"sample quicktime"
+        response = self.client.post("/api/practice-videos?title=iPhone", content=sample,
+                                    headers={"Content-Type": "video/quicktime"})
+        self.assertEqual(response.status_code, 201, response.text)
+        video = response.json()
+        self.assertEqual(video["contentType"], "video/quicktime")
+        streamed = self.client.get(video["url"])
+        self.assertEqual(streamed.content, sample)
+        self.assertIn("video/quicktime", streamed.headers["content-type"])
+        self.client.delete("/api/account")
+
     def test_mobile_bearer_session(self):
         response = self.client.post("/api/demo", headers={"X-Dancera-Client": "mobile"})
         self.assertEqual(response.status_code, 200)

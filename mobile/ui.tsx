@@ -28,7 +28,7 @@ export function Field(props: TextInputProps & { label: string }) {
   const t = useTheme()
   const { label, ...input } = props
   return <View style={{ gap: 5 }}><Label weight="600" size={13}>{label}</Label>
-    <TextInput {...input} placeholderTextColor={t.muted} style={[s.input, { color: t.text, backgroundColor: t.surface, borderColor: t.line }, input.style]}/></View>
+    <TextInput accessibilityLabel={label} {...input} placeholderTextColor={t.muted} style={[s.input, { color: t.text, backgroundColor: t.surface, borderColor: t.line }, input.style]}/></View>
 }
 export function Panel({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const t = useTheme()

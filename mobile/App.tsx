@@ -8,6 +8,7 @@ import { StudioContext } from './studio'
 import { Auth, Mark, type AuthResult } from './Auth'
 import { Dashboard, Explore, Learning, Progress, More, Challenges, Notifications, Profile, Preferences, Settings } from './screens'
 import { Room } from './room'
+import { PracticeVideos } from './videos'
 import type { Catalog, State } from './types'
 
 const tabs: { id: string; label: string; icon: IconName }[] = [
@@ -64,7 +65,7 @@ function Root() {
     <StatusBar style={theme === dark ? 'light' : 'dark'}/>
     {loading ? <Loading/> : !state || !catalog ? <>{!!bootError && <Panel><Label>{bootError}</Label><Button secondary onPress={() => setBootError('')}>Dismiss</Button></Panel>}<Auth onSession={onSession}/></> :
       <StudioContext.Provider value={{ state, catalog, route, go, back, openLesson: l => go('lesson:' + l.id), update, signOut, alert }}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center' }}>
           <View style={{ paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}>
             {stack.length > 1 ? <Pressable accessibilityLabel="Go back" onPress={back} style={{ padding: 5 }}><Icon name="arrow-back"/></Pressable> : <Mark/>}
             <View style={{ flex: 1 }}><Label size={stack.length > 1 ? 19 : 22} weight="800">{stack.length > 1 ? titles[route.split(':')[0]] || 'DANCERA' : 'DANCERA'}</Label>
@@ -78,7 +79,7 @@ function Root() {
             {route === 'home' && <Dashboard/>}{route === 'explore' && <Explore/>}{route === 'learning' && <Learning/>}
             {route === 'progress' && <Progress/>}{route === 'more' && <More/>}{route === 'challenges' && <Challenges/>}
             {route === 'notifications' && <Notifications/>}{route === 'profile' && <Profile/>}{route === 'preferences' && <Preferences/>}
-            {route === 'settings' && <Settings/>}{route.startsWith('lesson:') && <Room id={route.slice(7)}/>}
+            {route === 'settings' && <Settings/>}{route === 'videos' && <PracticeVideos/>}{route.startsWith('lesson:') && <Room key={route} id={route.slice(7)}/>}
           </ScrollView>
           {stack.length === 1 && <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingVertical: 7 }}>
             {tabs.map(t => <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: route === t.id }} onPress={() => go(t.id)}

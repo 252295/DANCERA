@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Alert, Image, Pressable, ScrollView, Switch, View } from 'react-native'
+import { Alert, Image, Pressable, ScrollView, Switch, useWindowDimensions, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { api } from './api'
 import { useStudio } from './studio'
@@ -8,13 +8,15 @@ import { PracticeVideos } from './videos'
 import type { Lesson } from './types'
 
 function useCards() {
+  const { width } = useWindowDimensions()
+  const cardWidth = width < 370 ? '100%' : width >= 760 ? '32%' : '48.5%'
   const { state, update, openLesson, alert } = useStudio()
   const toggle = async (l: Lesson) => {
     try { await update('/saved', 'POST', { lessonId: l.id, kind: 'favourite', saved: !state.favourites.includes(l.id) }) }
     catch (e) { alert((e as Error).message) }
   }
   return (lessons: Lesson[]) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{lessons.map(l =>
-    <View key={l.id} style={{ width: '48.5%', flexGrow: 1 }}><LessonCard lesson={l} favourite={state.favourites.includes(l.id)}
+    <View key={l.id} style={{ width: cardWidth }}><LessonCard lesson={l} favourite={state.favourites.includes(l.id)}
       onOpen={() => openLesson(l)} onFavourite={() => void toggle(l)}/></View>)}</View>
 }
 export function Dashboard() {

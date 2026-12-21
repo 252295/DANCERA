@@ -38,8 +38,8 @@ export function PracticeVideos() {
   }, [])
   const submit = async () => {
     if (!file || !title.trim()) { setError('Choose a video and enter a title.'); return }
-    if (!/\.(mp4|webm)$/i.test(file.name) || file.size > 100 * 1024 * 1024) {
-      setError('Choose an MP4 or WebM video up to 100 MB.'); return
+    if (!/\.(mp4|mov|webm)$/i.test(file.name) || file.size > 100 * 1024 * 1024) {
+      setError('Choose an MP4, MOV or WebM video up to 100 MB.'); return
     }
     setError(''); setProgress(0)
     try {
@@ -60,9 +60,9 @@ export function PracticeVideos() {
   }
   return <div className="page-stack">
     <form className="surface form-stack" onSubmit={e => { e.preventDefault(); void submit() }}>
-      <div className="section-heading"><div><h2>Upload practice video</h2><p>Private to your account. MP4 or WebM, up to 100 MB.</p></div><Upload size={20}/></div>
+      <div className="section-heading"><div><h2>Upload practice video</h2><p>Private to your account. MP4, MOV or WebM, up to 100 MB.</p></div><Upload size={20}/></div>
       {state.user.guest && <p>Guest uploads are tied to this browser session. <button type="button" className="text-link" onClick={() => openAuth('register')}>Create an account</button> for a permanent library.</p>}
-      <label>Video file<input ref={fileInput} className="field" type="file" accept=".mp4,.webm,video/mp4,video/webm" required onChange={e => {
+      <label>Video file<input ref={fileInput} className="field" type="file" accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" required onChange={e => {
         const f = e.target.files?.[0] || null; setFile(f); setError('')
         if (f) setTitle(f.name.replace(/\.[^.]+$/, '').slice(0, 100))
       }}/></label>
