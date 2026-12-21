@@ -4,12 +4,13 @@ import os
 import secrets
 import smtplib
 import time
+import uuid
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -19,6 +20,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from .catalog import CHALLENGES, LESSONS, STYLES
 
 ROOT = Path(__file__).resolve().parent.parent
+UPLOAD_DIR = Path(os.getenv("DANCERA_UPLOAD_DIR", str(ROOT / "private_uploads"))).resolve()
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
+MAX_USER_VIDEO_BYTES = 500 * 1024 * 1024
 PRODUCTION = os.getenv("DANCERA_ENV") == "production"
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'dancera.db'}")
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
@@ -109,6 +113,16 @@ class Notice(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     message: Mapped[str] = mapped_column(String(300))
     read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+class PracticeVideo(Base):
+    __tablename__ = "practice_videos"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(100))
+    storage_name: Mapped[str] = mapped_column(String(80))
+    content_type: Mapped[str] = mapped_column(String(30))
+    size: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 Base.metadata.create_all(engine)
@@ -481,12 +495,100 @@ def change_password(data: PasswordChange, user: User = Depends(current_user), db
 
 @app.delete("/api/account")
 def delete_account(response: Response, user: User = Depends(current_user), db: Session = Depends(db_session)):
+    videos = db.scalars(select(PracticeVideo).where(PracticeVideo.user_id == user.id)).all()
+    files = [UPLOAD_DIR / v.storage_name for v in videos]
+    for video in videos:
+        db.delete(video)
     for model in (LoginSession, ActionToken, Learning, Saved, Collection, Activity, ChallengeResult, Notice):
         for row in db.scalars(select(model).where(model.user_id == user.id)):
             db.delete(row)
     db.delete(user)
     db.commit()
+    for file in files:
+        file.unlink(missing_ok=True)
     response.delete_cookie("dancera_session", path="/")
+    return {"ok": True}
+
+def video_info(video):
+    return {"id": video.id, "title": video.title, "size": video.size,
+            "contentType": video.content_type, "createdAt": video.created_at.isoformat(),
+            "url": f"/api/practice-videos/{video.id}/stream"}
+
+def owned_video(video_id, user, db):
+    video = db.scalar(select(PracticeVideo).where(PracticeVideo.id == video_id, PracticeVideo.user_id == user.id))
+    if not video:
+        raise HTTPException(404, "Video not found.")
+    return video
+
+@app.get("/api/practice-videos")
+def list_practice_videos(user: User = Depends(current_user), db: Session = Depends(db_session)):
+    videos = db.scalars(select(PracticeVideo).where(PracticeVideo.user_id == user.id).order_by(PracticeVideo.created_at.desc())).all()
+    return [video_info(v) for v in videos]
+
+@app.post("/api/practice-videos", status_code=201)
+async def upload_practice_video(request: Request, title: str = Query(min_length=1, max_length=100),
+                                user: User = Depends(current_user), db: Session = Depends(db_session)):
+    title = title.strip()
+    if not title:
+        raise HTTPException(422, "Enter a video title.")
+    declared = request.headers.get("content-length")
+    if declared and (not declared.isdigit() or int(declared) > MAX_VIDEO_BYTES):
+        raise HTTPException(413, "Video must be 100 MB or smaller.")
+    existing = db.scalars(select(PracticeVideo).where(PracticeVideo.user_id == user.id)).all()
+    if len(existing) >= 20 or sum(v.size for v in existing) >= MAX_USER_VIDEO_BYTES:
+        raise HTTPException(409, "Your practice video storage is full.")
+    remaining = MAX_USER_VIDEO_BYTES - sum(v.size for v in existing)
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    video_id = uuid.uuid4().hex
+    temporary = UPLOAD_DIR / (video_id + ".part")
+    final = None
+    size = 0
+    header = bytearray()
+    try:
+        with temporary.open("xb") as output:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_VIDEO_BYTES or size > remaining:
+                    raise HTTPException(413, "Video exceeds the available storage limit.")
+                if len(header) < 32:
+                    header.extend(chunk[:32-len(header)])
+                output.write(chunk)
+        if len(header) >= 12 and header[4:8] == b"ftyp":
+            extension, content_type = ".mp4", "video/mp4"
+        elif len(header) >= 4 and header[:4] == b"\x1a\x45\xdf\xa3":
+            extension, content_type = ".webm", "video/webm"
+        else:
+            raise HTTPException(415, "Upload an MP4 or WebM video.")
+        storage_name = video_id + extension
+        final = UPLOAD_DIR / storage_name
+        temporary.replace(final)
+        video = PracticeVideo(id=video_id, user_id=user.id, title=title, storage_name=storage_name,
+                              content_type=content_type, size=size)
+        db.add(video)
+        db.commit()
+        return video_info(video)
+    except BaseException:
+        db.rollback()
+        temporary.unlink(missing_ok=True)
+        if final:
+            final.unlink(missing_ok=True)
+        raise
+
+@app.get("/api/practice-videos/{video_id}/stream")
+def stream_practice_video(video_id: str, user: User = Depends(current_user), db: Session = Depends(db_session)):
+    video = owned_video(video_id, user, db)
+    file = UPLOAD_DIR / video.storage_name
+    if not file.is_file():
+        raise HTTPException(404, "Video file not found.")
+    return FileResponse(file, media_type=video.content_type, headers={"Cache-Control": "private, no-store"})
+
+@app.delete("/api/practice-videos/{video_id}")
+def delete_practice_video(video_id: str, user: User = Depends(current_user), db: Session = Depends(db_session)):
+    video = owned_video(video_id, user, db)
+    file = UPLOAD_DIR / video.storage_name
+    db.delete(video)
+    db.commit()
+    file.unlink(missing_ok=True)
     return {"ok": True}
 
 @app.post("/api/saved")

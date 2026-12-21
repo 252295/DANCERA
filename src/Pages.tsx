@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Activity, ArrowRight, Award, BarChart3, Check, Clock3, FolderPlus, Heart, LockKeyhole, Play, Plus, Sparkles, Target, Trophy } from 'lucide-react'
 import { useStudio } from './context'
 import { Empty, LessonGrid, Modal, SectionHeading } from './components'
+import { PracticeVideos } from './PracticeVideos'
 
 export function Explore() {
   const { catalog, search, setSearch, route, state } = useStudio()
@@ -63,7 +64,8 @@ export function LearningPage({ favouritesOnly = false }: { favouritesOnly?: bool
   }
   return <div className="page-stack">
     <div className="intro"><span className="eyebrow">YOUR LIBRARY</span><h1>{favouritesOnly ? 'Favourites' : 'My learning'}</h1><p>{favouritesOnly ? 'Your saved favourite tutorials.' : 'Your lessons, history and personal collections.'}</p></div>
-    {!favouritesOnly && <div className="tabs">{['In progress', 'Completed', 'Watch history', 'Saved for later', 'Favourites', 'Collections'].map(t => <button className={tab === t ? 'selected' : ''} key={t} onClick={() => { setTab(t); setCollection(null) }}>{t}</button>)}</div>}
+    {!favouritesOnly && <div className="tabs">{['In progress', 'Completed', 'Watch history', 'Saved for later', 'Favourites', 'Collections', 'Practice videos'].map(t => <button className={tab === t ? 'selected' : ''} key={t} onClick={() => { setTab(t); setCollection(null) }}>{t}</button>)}</div>}
+    {tab === 'Practice videos' && <PracticeVideos/>}
     {tab === 'Watch history' && state.user.plan === 'free' && <p>Free history displays your 10 most recent lessons. <button className="text-link" onClick={() => navigate('settings')}>View plans</button></p>}
     {tab === 'Collections' && <div className="collection-list">
       <button className="button secondary" onClick={() => setModal(true)}><FolderPlus size={17}/> New collection</button>
@@ -72,8 +74,8 @@ export function LearningPage({ favouritesOnly = false }: { favouritesOnly?: bool
         <button className="muted-button" onClick={() => { if (window.confirm('Delete this collection?')) void remove(c.id) }}>Delete</button>
       </div>)}
     </div>}
-    {(tab !== 'Collections' || collection !== null) && (lessons.length ? <LessonGrid lessons={lessons}/> : <Empty title="No lessons yet" text="Explore tutorials and save or start a lesson to see it here."/>)}
-    {!lessons.length && <button className="button secondary" onClick={() => navigate('explore')}>Explore tutorials <ArrowRight size={16}/></button>}
+    {tab !== 'Practice videos' && (tab !== 'Collections' || collection !== null) && (lessons.length ? <LessonGrid lessons={lessons}/> : <Empty title="No lessons yet" text="Explore tutorials and save or start a lesson to see it here."/>)}
+    {tab !== 'Practice videos' && !lessons.length && <button className="button secondary" onClick={() => navigate('explore')}>Explore tutorials <ArrowRight size={16}/></button>}
     {modal && <Modal title="Create collection" close={() => setModal(false)}><form onSubmit={e => { e.preventDefault(); void create() }} className="form-stack"><label>Collection name<input className="field" required maxLength={80} value={name} onChange={e => setName(e.target.value)}/></label><button className="button primary">Create collection</button></form></Modal>}
   </div>
 }

@@ -31,6 +31,7 @@ src/
   Dashboard.tsx    Personalized studio dashboard
   Pages.tsx        Explore, library, challenges, progress and notices
   Room.tsx         Video player and step practice
+  PracticeVideos.tsx Private practice-video uploads and playback
   Auth.tsx         Registration, login and account recovery
   Profile.tsx      Profile, settings and onboarding
   components.tsx   Shared interface components
@@ -56,6 +57,7 @@ Tables include users, sessions, action tokens, learning records, saved lessons, 
 - Sample reference footage is available for hip-hop and contemporary. Other styles show a labeled media placeholder. Written steps and reference clips are illustrative and need instructor-produced demonstrations.
 - Free and Premium access rules are implemented. The development plan preview is available through `POST /api/plan`. Payment processing and subscription webhooks remain future integrations.
 - Notifications are generated in-app when the studio is accessed. Scheduled email or push delivery is not configured.
+- My learning includes private practice-video uploads. MP4 and WebM files are limited to 100 MB each, 20 files and 500 MB per account. Set `DANCERA_UPLOAD_DIR` to a persistent private directory outside the public web root. The default is `private_uploads/`. Videos are served through authenticated endpoints and deleted with the account.
 
 ## Verification
 

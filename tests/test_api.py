@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlparse
 _temp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(_temp.name, "test.db").replace("\\", "/")
 os.environ["DANCERA_ENV"] = "development"
+os.environ["DANCERA_UPLOAD_DIR"] = os.path.join(_temp.name, "uploads")
 from fastapi.testclient import TestClient
 from backend.main import app, engine
 
@@ -57,6 +58,24 @@ class ApiTests(unittest.TestCase):
     def test_origin_protection(self):
         response = self.client.post("/api/demo", headers={"Origin": "https://untrusted.example"})
         self.assertEqual(response.status_code, 403)
+
+    def test_private_video_upload(self):
+        self.client.post("/api/demo")
+        self.assertEqual(self.client.post("/api/practice-videos?title=Bad", content=b"not a video").status_code, 415)
+        sample = b"\x00\x00\x00\x18ftypisom" + b"sample video bytes"
+        result = self.client.post("/api/practice-videos?title=Practice", content=sample, headers={"Content-Type": "video/mp4"})
+        self.assertEqual(result.status_code, 201, result.text)
+        video = result.json()
+        self.assertEqual(self.client.get("/api/practice-videos").json()[0]["title"], "Practice")
+        self.assertEqual(self.client.get(video["url"]).content, sample)
+        other = TestClient(app)
+        other.post("/api/demo")
+        self.assertEqual(other.get(video["url"]).status_code, 404)
+        self.assertEqual(other.delete("/api/practice-videos/" + video["id"]).status_code, 404)
+        self.assertEqual(self.client.delete("/api/practice-videos/" + video["id"]).status_code, 200)
+        self.assertEqual(self.client.get(video["url"]).status_code, 404)
+        self.client.delete("/api/account")
+        other.delete("/api/account")
 
 
 if __name__ == "__main__":

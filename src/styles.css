@@ -254,6 +254,11 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .room-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .video-wrap { border-radius: 15px; overflow: hidden; background: #15111e; }
 .video-wrap video { width: 100%; aspect-ratio: 16/9; display: block; }
+.practice-video-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.practice-video-card { display: grid; gap: 12px; min-width: 0; }
+.practice-video-card video, .video-cover { width: 100%; aspect-ratio: 16/9; border-radius: 10px; background: #211735; }
+.video-cover { display: flex; justify-content: center; align-items: center; gap: 8px; color: white; }
+.practice-video-card p { display: flex; align-items: center; gap: 5px; font-size: 12px; }
 .media-placeholder { aspect-ratio: 16/9; border-radius: 15px; background-size: cover; background-position: center; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; padding: 20px; color: white; }
 .media-placeholder span { font-size: 13px; color: #e1dcec; }
 .media-note { font-size: 12px; }
@@ -330,6 +335,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
   .section-heading h2 { font-size: 19px; }
   .section-heading p { font-size: 12px; }
   .activity-grid, .challenge-grid { grid-template-columns: 1fr; }
+  .practice-video-grid { grid-template-columns: 1fr; }
   .category-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .toast { bottom: 75px; }
   .auth-layout { grid-template-columns: 1fr; }
